@@ -1,4 +1,4 @@
-import argparse, os, re, zipfile, time, requests, shutil
+import argparse, json, os, re, zipfile, time, requests, shutil
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from prompt_toolkit.formatted_text import HTML
@@ -39,10 +39,45 @@ AUDIO_REPOS = {
 }
 
 _PART_RE = re.compile(r"^(.*\.zip)(?:\.part(\d+))?$")
+MANIFEST_FILENAME = ".installed_manifest.json"
+
+
+def _load_manifest(root_dir):
+    """Load the local installed-file SHA manifest from root_dir."""
+    manifest_path = os.path.join(root_dir, MANIFEST_FILENAME)
+    if not os.path.isfile(manifest_path):
+        return {}
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_manifest(root_dir, manifest):
+    """Atomically persist the local installed-file SHA manifest into root_dir."""
+    Path(root_dir).mkdir(parents=True, exist_ok=True)
+    manifest_path = os.path.join(root_dir, MANIFEST_FILENAME)
+    tmp_path = manifest_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, sort_keys=True)
+    os.replace(tmp_path, manifest_path)
+
+
+def _resolve_update_action(local_exists, force, recorded_sig, remote_sig):
+    """Decide whether to download, upgrade, seed-and-skip, or skip an entry."""
+    if not local_exists or force:
+        return "download"
+    if recorded_sig is None:
+        return "seed_skip"
+    if recorded_sig != remote_sig:
+        return "upgrade"
+    return "skip"
 
 
 def list_github_data_archives(repo=GITHUB_REPO, branch=GITHUB_BRANCH, prefix=GITHUB_DATA_PREFIX):
-    """Fetch the file tree from GitHub and group .zip / .zip.partNNN blobs by target path."""
+    """Fetch the file tree from GitHub and group .zip / .zip.partNNN blobs with SHAs by target path."""
     url = f"https://api.github.com/repos/{repo}/git/trees/{branch}?recursive=1"
     headers = {"User-Agent": "biblematedata"}
     resp = requests.get(url, headers=headers, timeout=30)
@@ -62,7 +97,7 @@ def list_github_data_archives(repo=GITHUB_REPO, branch=GITHUB_BRANCH, prefix=GIT
             continue
         zip_rel = m.group(1)
         part_num = int(m.group(2)) if m.group(2) else 0
-        grouped[zip_rel].append((part_num, blob_path))
+        grouped[zip_rel].append((part_num, blob_path, item.get("sha", "")))
 
     for zip_rel in grouped:
         grouped[zip_rel].sort(key=lambda x: x[0])
@@ -89,7 +124,7 @@ def download_github_file(blob_path, dest_file, mode="wb", repo=GITHUB_REPO, bran
 
 
 def download_github_data(data_root=None, force=False):
-    """Download and unzip all database archives from GitHub into ~/biblemate/data."""
+    """Download and unzip database archives from GitHub into ~/biblemate/data, upgrading changed files."""
     if data_root is None:
         data_root = os.path.join(os.path.expanduser("~"), "biblemate", "data")
     Path(data_root).mkdir(parents=True, exist_ok=True)
@@ -99,38 +134,61 @@ def download_github_data(data_root=None, force=False):
     total = len(archives)
     print(f"Found {total} data files.")
 
-    for idx, (zip_rel, parts) in enumerate(archives.items(), 1):
-        target_rel = zip_rel[:-4]  # strip .zip
-        final_path = os.path.join(data_root, target_rel)
-        target_folder = os.path.dirname(final_path)
-        Path(target_folder).mkdir(parents=True, exist_ok=True)
+    manifest = _load_manifest(data_root)
+    manifest_dirty = False
 
-        if os.path.exists(final_path):
-            if force:
-                os.remove(final_path)
-            else:
-                print(f"[{idx}/{total}] {final_path} already exists.")
+    try:
+        for idx, (zip_rel, parts) in enumerate(archives.items(), 1):
+            target_rel = zip_rel[:-4]  # strip .zip
+            final_path = os.path.join(data_root, target_rel)
+            target_folder = os.path.dirname(final_path)
+            Path(target_folder).mkdir(parents=True, exist_ok=True)
+
+            remote_sig = [sha for _, _, sha in parts]
+            action = _resolve_update_action(
+                os.path.exists(final_path), force, manifest.get(zip_rel), remote_sig
+            )
+            if action == "skip":
+                print(f"[{idx}/{total}] {final_path} is up to date.")
+                continue
+            if action == "seed_skip":
+                manifest[zip_rel] = remote_sig
+                manifest_dirty = True
+                print(f"[{idx}/{total}] {final_path} already exists (recorded version).")
                 continue
 
-        tmp_zip = os.path.join(data_root, zip_rel)
-        if os.path.isfile(tmp_zip):
-            os.remove(tmp_zip)
+            if os.path.exists(final_path):
+                if os.path.isdir(final_path):
+                    shutil.rmtree(final_path)
+                else:
+                    os.remove(final_path)
 
-        try:
-            print(f"[{idx}/{total}] Downloading {target_rel} ...")
-            for part_idx, (_, blob_path) in enumerate(parts):
-                mode = "wb" if part_idx == 0 else "ab"
-                download_github_file(blob_path, tmp_zip, mode=mode)
-            with zipfile.ZipFile(tmp_zip, "r") as zip_ref:
-                zip_ref.extractall(target_folder)
-        except Exception as e:
-            print(f"Error downloading {target_rel}: {e}")
-        finally:
+            tmp_zip = os.path.join(data_root, zip_rel)
             if os.path.isfile(tmp_zip):
                 os.remove(tmp_zip)
 
+            try:
+                verb = "Upgrading" if action == "upgrade" else "Downloading"
+                print(f"[{idx}/{total}] {verb} {target_rel} ...")
+                for part_idx, (_, blob_path, _) in enumerate(parts):
+                    mode = "wb" if part_idx == 0 else "ab"
+                    download_github_file(blob_path, tmp_zip, mode=mode)
+                with zipfile.ZipFile(tmp_zip, "r") as zip_ref:
+                    zip_ref.extractall(target_folder)
+                manifest[zip_rel] = remote_sig
+                _save_manifest(data_root, manifest)
+                manifest_dirty = False
+            except Exception as e:
+                print(f"Error downloading {target_rel}: {e}")
+            finally:
+                if os.path.isfile(tmp_zip):
+                    os.remove(tmp_zip)
+    finally:
+        if manifest_dirty:
+            _save_manifest(data_root, manifest)
+
 def list_github_podcast_files(repo=GITHUB_PODCAST_REPO, branch=GITHUB_BRANCH):
-    """Fetch the file list from the podcast GitHub repository."""
+    """Fetch the file list and blob SHAs from the podcast GitHub repository."""
     url = f"https://api.github.com/repos/{repo}/git/trees/{branch}?recursive=1"
     headers = {"User-Agent": "biblematedata"}
     resp = requests.get(url, headers=headers, timeout=30)
@@ -144,12 +202,12 @@ def list_github_podcast_files(repo=GITHUB_PODCAST_REPO, branch=GITHUB_BRANCH):
         blob_path = item.get("path", "")
         if "/" not in blob_path:
             continue
-        files.append(blob_path)
+        files.append((blob_path, item.get("sha", "")))
     return sorted(files)
 
 
 def download_github_podcast(podcast_root=None, force=False, max_workers=4):
-    """Download all podcast files from GitHub into ~/biblemate/data/podcast."""
+    """Download podcast files from GitHub into ~/biblemate/data/podcast, upgrading changed files."""
     if podcast_root is None:
         podcast_root = os.path.join(os.path.expanduser("~"), "biblemate", "data", "podcast")
     Path(podcast_root).mkdir(parents=True, exist_ok=True)
@@ -159,40 +217,60 @@ def download_github_podcast(podcast_root=None, force=False, max_workers=4):
     total = len(files)
     print(f"Found {total} podcast files.")
 
+    manifest = _load_manifest(podcast_root)
+    manifest_dirty = False
     to_download = []
-    for idx, blob_path in enumerate(files, 1):
+    skipped = 0
+
+    for idx, (blob_path, remote_sha) in enumerate(files, 1):
         final_path = os.path.join(podcast_root, blob_path)
         Path(os.path.dirname(final_path)).mkdir(parents=True, exist_ok=True)
-        if os.path.exists(final_path):
-            if force:
-                os.remove(final_path)
-            else:
-                continue
-        to_download.append((idx, blob_path, final_path))
+        action = _resolve_update_action(
+            os.path.exists(final_path), force, manifest.get(blob_path), remote_sha
+        )
+        if action == "skip":
+            skipped += 1
+            continue
+        if action == "seed_skip":
+            manifest[blob_path] = remote_sha
+            manifest_dirty = True
+            skipped += 1
+            continue
+        to_download.append((idx, blob_path, final_path, remote_sha, action))
 
-    skipped = total - len(to_download)
+    if manifest_dirty:
+        _save_manifest(podcast_root, manifest)
+        manifest_dirty = False
+
     if skipped:
-        print(f"Skipping {skipped} existing podcast files.")
+        print(f"Skipping {skipped} up-to-date/existing podcast files.")
 
     if not to_download:
         return
 
     def _fetch(item):
-        idx, blob_path, final_path = item
+        idx, blob_path, final_path, remote_sha, action = item
         tmp_path = final_path + ".part"
         download_github_file(blob_path, tmp_path, mode="wb", repo=GITHUB_PODCAST_REPO)
         os.replace(tmp_path, final_path)
-        return idx, blob_path
+        return idx, blob_path, remote_sha, action
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = {executor.submit(_fetch, item): item for item in to_download}
-        for future in as_completed(futures):
-            idx, blob_path, _ = futures[future]
-            try:
-                future.result()
-                print(f"[{idx}/{total}] Downloaded {blob_path}")
-            except Exception as e:
-                print(f"Error downloading {blob_path}: {e}")
+    try:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(_fetch, item): item for item in to_download}
+            for future in as_completed(futures):
+                idx, blob_path, _, remote_sha, action = futures[future]
+                try:
+                    future.result()
+                    manifest[blob_path] = remote_sha
+                    manifest_dirty = True
+                    verb = "Upgraded" if action == "upgrade" else "Downloaded"
+                    print(f"[{idx}/{total}] {verb} {blob_path}")
+                except Exception as e:
+                    print(f"Error downloading {blob_path}: {e}")
+    finally:
+        if manifest_dirty:
+            _save_manifest(podcast_root, manifest)
 
 def getValidOptions(options=[], descriptions=[], bold_descriptions=False, filter="", default="", title="Available Options", text="Select an item:"):
     if not options:
@@ -231,7 +309,7 @@ def downloadbibleaudio(default=""):
     return True
 
 def list_github_audio_archives(repo, branch=GITHUB_BRANCH):
-    """Fetch the list of .zip files from an audio repository."""
+    """Fetch the list of .zip files and their blob SHAs from an audio repository."""
     url = f"https://api.github.com/repos/{repo}/git/trees/{branch}?recursive=1"
     headers = {"User-Agent": "biblematedata"}
     resp = requests.get(url, headers=headers, timeout=30)
@@ -251,7 +329,7 @@ def list_github_audio_archives(repo, branch=GITHUB_BRANCH):
             continue
         blob_path = item.get("path", "")
         if blob_path.endswith(".zip"):
-            zips.append(blob_path)
+            zips.append((blob_path, item.get("sha", "")))
     return sorted(zips), actual_branch
 
 def downloadbibleaudioaction(module, repo, force=False, subfolder="default", branch=GITHUB_BRANCH, audio_dir=None):
@@ -259,30 +337,43 @@ def downloadbibleaudioaction(module, repo, force=False, subfolder="default", bra
         audioDir = os.path.join(os.path.expanduser("~"), "biblemate", "data", "audio", "bibles", module, subfolder)
     else:
         audioDir = audio_dir
-    # remove old files
-    if os.path.isdir(audioDir):
-        if force:
-            shutil.rmtree(audioDir)
-        else:
-            print(f"{audioDir} already exists.")
-            return
+    # remove old files if forcing a clean reinstall
+    if os.path.isdir(audioDir) and force:
+        shutil.rmtree(audioDir)
     Path(audioDir).mkdir(parents=True, exist_ok=True)
+    audio_dir_has_files = any(name != MANIFEST_FILENAME for name in os.listdir(audioDir))
+    manifest = _load_manifest(audioDir)
+    manifest_dirty = False
     try:
         print(f"Fetching audio archive list from https://github.com/{repo} ...")
         archives, actual_branch = list_github_audio_archives(repo, branch=branch)
         total = len(archives)
         print(f"Found {total} audio archive files for `{module}`.")
 
-        for idx, blob_path in enumerate(archives, 1):
+        for idx, (blob_path, remote_sha) in enumerate(archives, 1):
+            action = _resolve_update_action(
+                audio_dir_has_files, force, manifest.get(blob_path), remote_sha
+            )
+            if action == "skip":
+                continue
+            if action == "seed_skip":
+                manifest[blob_path] = remote_sha
+                manifest_dirty = True
+                continue
+
             tmp_zip = os.path.join(audioDir, os.path.basename(blob_path))
             if os.path.isfile(tmp_zip):
                 os.remove(tmp_zip)
             try:
-                print(f"[{idx}/{total}] Downloading {blob_path} ...")
+                verb = "Upgrading" if action == "upgrade" else "Downloading"
+                print(f"[{idx}/{total}] {verb} {blob_path} ...")
                 download_github_file(blob_path, tmp_zip, repo=repo, branch=actual_branch)
                 print(f"[{idx}/{total}] Unpacking {blob_path} ...")
                 with zipfile.ZipFile(tmp_zip, "r") as zip_ref:
                     zip_ref.extractall(audioDir)
+                manifest[blob_path] = remote_sha
+                _save_manifest(audioDir, manifest)
+                manifest_dirty = False
             except Exception as e:
                 print(f"Error processing {blob_path}: {e}")
             finally:
@@ -291,6 +382,9 @@ def downloadbibleaudioaction(module, repo, force=False, subfolder="default", bra
         print(f"`{module}` audio installed!")
     except Exception as e:
         print(f"Error downloading `{module}` audio: {e}")
+    finally:
+        if manifest_dirty:
+            _save_manifest(audioDir, manifest)
 
 def setup_agentic_workspace(biblemate_root=None):
     """Download and unpack the BibleMate agentic workspace into ~/biblemate (overwriting existing files)."""
