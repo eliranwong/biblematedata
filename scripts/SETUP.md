@@ -108,6 +108,10 @@ Best for: Cantonese reading of Chinese bibles (e.g. CUV) with selectable voices.
 pip install ggk                          # the GGUF runtime (Metal auto-enabled on macOS)
 ```
 
+```troubleshooting on Linux
+CC=gcc CXX=g++ pip install ggk
+```
+
 Model files (see https://cantonese.dev for current links):
 
 | File | Role |
