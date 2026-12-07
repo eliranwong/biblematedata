@@ -1,6 +1,6 @@
 # Setup & Usage Guide — verse-by-verse MP3 audio scripts
 
-Everything in this folder scripts the same pipeline with four interchangeable
+Everything in this folder scripts the same pipeline with five interchangeable
 speech engines. This guide covers installing each engine, preparing the sources,
 and running the batch scripts.
 
@@ -210,7 +210,54 @@ overrides.
 
 Note: the API returns WAV; the script converts to mp3 with ffmpeg.
 
-## 5. Running strategies
+## 5. Engine E — Ekho TTS (`build_audio_ekho.sh`)
+
+Best for: fast, lightweight, fully offline Cantonese or Mandarin (also supports
+Toisanese and Hakka) without a server or GPU.
+
+### Setup
+
+`ekho` is not in Ubuntu's `apt` repositories or Homebrew, so on Linux build it
+from source (`hgneng/ekho` `v9.0`):
+
+```bash
+# 1. install build dependencies (Ubuntu/Debian)
+sudo apt update
+sudo apt install -y build-essential autoconf automake libtool texinfo git \
+  libsndfile1-dev libpulse-dev libncurses5-dev \
+  libmp3lame-dev libespeak-ng-dev libmpg123-dev \
+  libsonic-dev libutfcpp-dev
+
+# 2. clone, build, and install into ~/.local (no sudo make install needed if ~/.local/bin is in PATH)
+git clone --recursive --depth 1 --branch v9.0 https://github.com/hgneng/ekho.git
+cd ekho
+./autogen.sh
+./configure --prefix="$HOME/.local"
+make -j"$(nproc)"
+make install
+
+# 3. verify
+ekho --version
+ekho -v Cantonese -t wav -o /tmp/test.wav "你好" && ls -lh /tmp/test.wav
+```
+
+(`ffmpeg` is used to encode Ekho's WAV output to MP3; if `ffmpeg` is not
+installed, the script falls back to `ekho -t mp3`.)
+
+### Usage
+
+```bash
+./build_audio_ekho.sh CUV                         # whole bible, Cantonese (default)
+VOICE=Mandarin ./build_audio_ekho.sh CUV          # whole bible, Mandarin
+VOICE=Cantonese ./build_audio_ekho.sh CUV 40 66   # NT only
+VOICE=Mandarin SPEED=10 ./build_audio_ekho.sh CUV 1 20
+```
+
+Options: `VOICE=Cantonese` (`Mandarin`, `Toisanese`, `Hakka`, …), `SPEED`
+(`-50` to `300`), `PITCH` (`-100` to `100`), `VOLUME` (`-100` to `100`),
+`WORKERS=4`, `RETRY=2`, `LIMIT`, `EKHO_BIN=ekho`, directory overrides.
+
+## 6. Running strategies
 
 ### Smoke test a few verses before a long run
 
@@ -254,12 +301,13 @@ AUDIO_ROOT=/Users/admin/biblemate/data/audio/canto-onnx ./build_audio_canto_tts.
 AUDIO_ROOT=/Users/admin/biblemate/data/audio/mambo ./build_audio_mambo.sh OHGB 1 2
 ```
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | `... server not reachable` (canto / mambo) | start `ggk` / the MamboTTS app first; check the port; set `SERVER_URL` |
 | `The 'canto-tts' package is not available` | `pip install canto-tts` |
+| `ekho binary not found` | build & install Ekho `v9.0` (see Engine E) or set `EKHO_BIN=/path/to/ekho` |
 | `CSV not found` / `Source not found` | the `.bible`/CSV does not exist for that name — `ls $BIBLES_DIR`; use `BIBLES_DIR=.../data/bibles/others` for LXX1, SBLGNT etc. |
 | `FAIL <verse>.mp3` in the report | just re-run the same command; only missing/failed verses are retried; see `default/.errors.log` |
 | `RETRY <verse> (timeout after …)` | engine overloaded or a stuck request; raise `TTS_TIMEOUT`, reduce `WORKERS`, retry later |
@@ -267,7 +315,7 @@ AUDIO_ROOT=/Users/admin/biblemate/data/audio/mambo ./build_audio_mambo.sh OHGB 1
 | Verse audio sounds like it starts mid-word | interrupted older run? that verse is only regenerated when the file is missing or zero bytes; delete the specific `.mp3` and re-run to redo it |
 | Cannot see Chinese/Hebrew properly in output | nothing to fix — files are UTF-8 JSON internally; only the console needs a Unicode font |
 
-## 7. Engine quick reference
+## 8. Engine quick reference
 
 | | Script | Engine | Needs server? | Voice choice | Languages |
 |---|---|---|---|---|---|
@@ -275,6 +323,7 @@ AUDIO_ROOT=/Users/admin/biblemate/data/audio/mambo ./build_audio_mambo.sh OHGB 1
 | B | `build_audio_canto.sh` | cantonese.dev GGUF via ggk | yes (port 8888) | voice design/cloning, SEED-deterministic | Cantonese + English |
 | C | `build_audio_canto_tts.sh` | canto-tts ONNX SDK | no | single baked voice | Cantonese + English |
 | D | `build_audio_mambo.sh` | MamboTTS / BlueTTS | yes (port 8080) | 15 voices incl. Shira | Hebrew (niqqud!), English, he/en mixed, es/de/it/ru |
+| E | `build_audio_ekho.sh` | Ekho TTS | no | Cantonese, Mandarin, Toisanese, Hakka | Cantonese, Mandarin |
 
 See `README.md` in this folder for the same information organised around the
 data files.
