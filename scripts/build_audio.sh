@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # build_audio.sh — generate verse-by-verse MP3 audio, reproducing the folder
-# structure and naming convention of /Users/admin/biblemate/data/audio/bibles/NET:
+# structure and naming convention of $HOME/biblemate/data/audio/bibles/NET:
 #
 #   <BIBLE>/default/<book>_<chapter>/<BIBLE>_<book>_<chapter>_<verse>.mp3
 #
 # Verse text is read from the VersesPlain table of the SQLite bible database
-# /Users/admin/biblemate/data/bibles/<BIBLE>.bible (e.g. ULT.bible); if that
+# $HOME/biblemate/data/bibles/<BIBLE>.bible (e.g. ULT.bible); if that
 # table does not exist, the script falls back to the plain Verses table.
 # All HTML tags (e.g. <en id="...">...</en>) and {...} implied-word marks are
 # stripped from the verse text before it is passed to the speech engine. If no
@@ -148,6 +148,10 @@ awk -F'\t' \
     sub(/^-+[[:space:]]*[0-9][0-9.,]*[[:space:]]*/, "", text)
     sub(/^-+$/, "", text)
     sub(/^[[:space:]-]+/, "", text)
+    # drop trailing dashes (ASCII -, en-dash –, em-dash —, horizontal bar ―);
+    # after sentence-ending punctuation (? / ! / .) a trailing dash forms an
+    # empty chunk that phonon rejects with "input has no text to speak"
+    sub(/([[:space:]]|—|–|―|-)+$/, "", text)
     gsub(/ +/, " ", text)
     sub(/^ +/, "", text)
     sub(/ +$/, "", text)
