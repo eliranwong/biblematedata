@@ -1,0 +1,166 @@
+{
+  "audio": [
+    {
+      "label": "Bible Podcast (English)",
+      "module": "Podcast",
+      "repo": "eliranwong/biblematedata-podcast",
+      "folder": ""
+    },
+    {
+      "label": "ASV (American accent; verse-by-verse)",
+      "module": "ASV",
+      "repo": "eliranwong/MP3_AmericanStandardVersion_american",
+      "folder": "default"
+    },
+    {
+      "label": "BBE (British accent; verse-by-verse)",
+      "module": "BBE",
+      "repo": "eliranwong/MP3_BibleInBasicEnglish_british",
+      "folder": "default"
+    },
+    {
+      "label": "BHS5 (Hebrew; word-by-word)",
+      "module": "BHS5",
+      "repo": "eliranwong/MP3_BHS5_word-by-word",
+      "folder": "default"
+    },
+    {
+      "label": "BSB (American accent; verse-by-verse)",
+      "module": "BSB",
+      "repo": "eliranwong/MP3_BereanStudyBible_american",
+      "folder": "default"
+    },
+    {
+      "label": "BSB (British accent; verse-by-verse)",
+      "module": "BSB",
+      "repo": "eliranwong/MP3_BereanStudyBible_british",
+      "folder": "default"
+    },
+    {
+      "label": "CUV (Cantonese; verse-by-verse)",
+      "module": "CUV",
+      "repo": "eliranwong/MP3_ChineseUnionVersion_cantonese",
+      "folder": "default"
+    },
+    {
+      "label": "CUVs (Mandarin; verse-by-verse)",
+      "module": "CUVs",
+      "repo": "eliranwong/MP3_ChineseUnionVersion_mandarin",
+      "folder": "default"
+    },
+    {
+      "label": "ERV (British accent; verse-by-verse)",
+      "module": "ERV",
+      "repo": "eliranwong/MP3_EnglishRevisedVersion_british",
+      "folder": "default"
+    },
+    {
+      "label": "ISV (American accent; verse-by-verse)",
+      "module": "ISV",
+      "repo": "eliranwong/MP3_InternationalStandardVersion_american",
+      "folder": "default"
+    },
+    {
+      "label": "ISV (British accent; verse-by-verse)",
+      "module": "ISV",
+      "repo": "eliranwong/MP3_InternationalStandardVersion_british",
+      "folder": "default"
+    },
+    {
+      "label": "KJV (American accent; verse-by-verse)",
+      "module": "KJV",
+      "repo": "eliranwong/MP3_KingJamesVersion_american",
+      "folder": "default"
+    },
+    {
+      "label": "KJV (British accent; verse-by-verse)",
+      "module": "KJV",
+      "repo": "eliranwong/MP3_KingJamesVersion_british",
+      "folder": "default"
+    },
+    {
+      "label": "LEB (American accent; verse-by-verse)",
+      "module": "LEB",
+      "repo": "eliranwong/MP3_LexhamEnglishBible_american",
+      "folder": "default"
+    },
+    {
+      "label": "LEB (British accent; verse-by-verse)",
+      "module": "LEB",
+      "repo": "eliranwong/MP3_LexhamEnglishBible_british",
+      "folder": "default"
+    },
+    {
+      "label": "LXX (Greek Septuagint; verse + word)",
+      "module": "LXX",
+      "repo": "eliranwong/MP3_LXX-main",
+      "folder": "default"
+    },
+    {
+      "label": "LXX-a (Greek Septuagint Alternate; verse + word)",
+      "module": "LXX-a",
+      "repo": "eliranwong/MP3_LXX-alternate",
+      "folder": "default"
+    },
+    {
+      "label": "NET (American accent; verse-by-verse)",
+      "module": "NET",
+      "repo": "eliranwong/MP3_NewEnglishTranslation_american",
+      "folder": "default"
+    },
+    {
+      "label": "NET (British accent; verse-by-verse)",
+      "module": "NET",
+      "repo": "eliranwong/MP3_NewEnglishTranslation_british",
+      "folder": "default"
+    },
+    {
+      "label": "OGNT (Greek; word-by-word)",
+      "module": "OGNT",
+      "repo": "eliranwong/MP3_OpenGNT_word-by-word",
+      "folder": "default"
+    },
+    {
+      "label": "OHGB (Hebrew & Greek; fast; verse-by-verse)",
+      "module": "OHGB",
+      "repo": "eliranwong/MP3_OpenHebrewGreekBible_fast",
+      "folder": "default"
+    },
+    {
+      "label": "OHGB (Hebrew & Greek; slow; verse-by-verse)",
+      "module": "OHGB",
+      "repo": "eliranwong/MP3_OpenHebrewGreekBible_slow",
+      "folder": "default"
+    },
+    {
+      "label": "SBLGNT (Greek; fast; verse-by-verse)",
+      "module": "SBLGNT",
+      "repo": "eliranwong/MP3_SBLGNT_fast",
+      "folder": "default"
+    },
+    {
+      "label": "SBLGNT (Greek; slow; verse-by-verse)",
+      "module": "SBLGNT",
+      "repo": "eliranwong/MP3_SBLGNT_slow",
+      "folder": "default"
+    },
+    {
+      "label": "WEB (British accent; verse-by-verse)",
+      "module": "WEB",
+      "repo": "eliranwong/MP3_WebEnglishBible_british",
+      "folder": "default"
+    },
+    {
+      "label": "WLC (Hebrew; fast; verse-by-verse)",
+      "module": "WLC",
+      "repo": "eliranwong/MP3_WLC_fast",
+      "folder": "default"
+    },
+    {
+      "label": "WLC (Hebrew; slow; verse-by-verse)",
+      "module": "WLC",
+      "repo": "eliranwong/MP3_WLC_slow",
+      "folder": "default"
+    }
+  ]
+}
