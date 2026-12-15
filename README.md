@@ -73,3 +73,7 @@ If there are errors due to connectivity issues, run `biblematedata` (with the sa
 - BibleMate Data - Names: https://github.com/eliranwong/biblematedata-names
 - BibleMate Data - Lexicon Mapping (HALOT, CHALOT, BDBE, BDAG, LSJ): https://github.com/eliranwong/biblematedata-mapping-HALOT-CHALOT-BDBE-BDAG-LSJ
 - BibleMate Data - Tagged Bibles: https://github.com/eliranwong/biblematedata-tagged-bibles
+
+## License
+
+<a href="https://github.com/accordbible/MP3-BritishAccent-BSB">AccordBible Data</a> © 2026 by <a href="https://github.com/accordbible">AccordBible</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International</a><img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/by.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/nc.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;"><img src="https://mirrors.creativecommons.org/presskit/icons/sa.svg" alt="" style="max-width: 1em;max-height:1em;margin-left: .2em;">
